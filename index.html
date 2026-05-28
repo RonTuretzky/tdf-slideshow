@@ -1,0 +1,607 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>How $TDF Token Ownership Works</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,600;0,9..144,900;1,9..144,500&family=Spline+Sans+Mono:wght@400;500&family=Outfit:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --soil:#2b1d12;
+    --bark:#473122;
+    --clay:#b5562d;
+    --terracotta:#d9794a;
+    --moss:#4f6b3a;
+    --sage:#8fa76a;
+    --wheat:#e9d9b8;
+    --cream:#f6efe1;
+    --ink:#26190f;
+    --gold:#c89b3c;
+    --sky:#a9c4cc;
+  }
+  *{margin:0;padding:0;box-sizing:border-box;}
+  html,body{height:100%;}
+  body{
+    font-family:'Outfit',sans-serif;
+    background:var(--soil);
+    color:var(--ink);
+    overflow:hidden;
+  }
+  .deck{
+    height:100vh;width:100vw;position:relative;
+  }
+  .slide{
+    position:absolute;inset:0;
+    display:none;
+    flex-direction:column;
+    justify-content:center;
+    padding:6vh 8vw;
+    opacity:0;
+    background:var(--cream);
+    overflow:hidden;
+  }
+  .slide.active{display:flex;animation:fade .7s ease forwards;}
+  @keyframes fade{from{opacity:0;transform:translateY(18px);}to{opacity:1;transform:translateY(0);}}
+
+  /* grain overlay */
+  .slide::after{
+    content:"";position:absolute;inset:0;pointer-events:none;opacity:.05;
+    background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='3'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  }
+  .slide > *{position:relative;z-index:2;}
+
+  .kicker{
+    font-family:'Spline Sans Mono',monospace;
+    font-size:.8rem;letter-spacing:.32em;text-transform:uppercase;
+    color:var(--clay);margin-bottom:1.4rem;
+    display:flex;align-items:center;gap:.8rem;
+  }
+  .kicker::before{content:"";width:38px;height:1px;background:var(--clay);}
+  h1{
+    font-family:'Fraunces',serif;font-weight:900;
+    line-height:.96;letter-spacing:-.02em;color:var(--soil);
+  }
+  .lead h1{font-size:clamp(2.8rem,7vw,6.5rem);}
+  h2{
+    font-family:'Fraunces',serif;font-weight:900;
+    font-size:clamp(2rem,4.6vw,3.8rem);line-height:1.02;
+    letter-spacing:-.02em;color:var(--soil);margin-bottom:1.6rem;max-width:18ch;
+  }
+  p{font-size:clamp(1rem,1.5vw,1.32rem);line-height:1.55;font-weight:300;max-width:62ch;color:#3a2a1c;}
+  p strong{font-weight:600;color:var(--bark);}
+  .em{font-style:italic;font-family:'Fraunces',serif;font-weight:500;color:var(--clay);}
+
+  /* lead slide */
+  .lead{
+    background:
+      radial-gradient(120% 90% at 80% 10%, rgba(217,121,74,.28), transparent 55%),
+      radial-gradient(90% 80% at 10% 90%, rgba(79,107,58,.30), transparent 60%),
+      var(--soil);
+  }
+  .lead .kicker{color:var(--wheat);}
+  .lead .kicker::before{background:var(--wheat);}
+  .lead h1{color:var(--cream);}
+  .lead p{color:var(--wheat);font-size:clamp(1.05rem,1.7vw,1.5rem);max-width:50ch;margin-top:2rem;}
+  .lead .tag{margin-top:3rem;font-family:'Spline Sans Mono',monospace;font-size:.78rem;letter-spacing:.2em;color:var(--sage);text-transform:uppercase;}
+
+  .big-token{
+    position:absolute;right:-4vw;top:50%;transform:translateY(-50%);
+    width:42vw;height:42vw;max-width:560px;max-height:560px;
+    border-radius:50%;
+    background:radial-gradient(circle at 35% 30%, var(--gold), var(--clay) 60%, var(--bark));
+    box-shadow:0 40px 120px rgba(0,0,0,.5), inset 0 6px 30px rgba(255,255,255,.25);
+    display:flex;align-items:center;justify-content:center;
+    font-family:'Fraunces',serif;font-weight:900;color:var(--cream);
+    font-size:clamp(3rem,9vw,8rem);opacity:.92;
+    animation:spin 38s linear infinite;
+  }
+  .big-token span{display:block;text-shadow:0 4px 18px rgba(0,0,0,.4);}
+  @keyframes spin{to{transform:translateY(-50%) rotate(360deg);}}
+
+  /* two column */
+  .cols{display:grid;grid-template-columns:1fr 1fr;gap:4vw;align-items:center;}
+  @media(max-width:820px){.cols{grid-template-columns:1fr;gap:2rem;}}
+
+  .cardgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:1.4rem;margin-top:.6rem;}
+  @media(max-width:820px){.cardgrid{grid-template-columns:1fr;}}
+  .card{
+    background:var(--cream);
+    border:1px solid rgba(71,49,34,.18);
+    border-radius:18px;padding:1.6rem 1.5rem;
+    box-shadow:0 18px 40px rgba(43,29,18,.08);
+    position:relative;overflow:hidden;
+  }
+  .card .num{
+    font-family:'Spline Sans Mono',monospace;font-size:.78rem;
+    color:var(--clay);letter-spacing:.2em;
+  }
+  .card h3{font-family:'Fraunces',serif;font-weight:600;font-size:1.4rem;color:var(--soil);margin:.5rem 0 .6rem;}
+  .card p{font-size:.98rem;line-height:1.5;color:#4a3625;}
+  .card .ic{font-size:1.8rem;margin-bottom:.4rem;display:block;}
+
+  ul.clean{list-style:none;margin-top:1rem;}
+  ul.clean li{
+    font-size:clamp(1rem,1.5vw,1.28rem);line-height:1.5;font-weight:300;
+    padding:.7rem 0 .7rem 2.2rem;position:relative;border-bottom:1px dashed rgba(71,49,34,.2);
+    color:#3a2a1c;
+  }
+  ul.clean li:last-child{border-bottom:none;}
+  ul.clean li::before{
+    content:"";position:absolute;left:0;top:1.15rem;
+    width:12px;height:12px;border-radius:50%;
+    background:radial-gradient(circle at 30% 30%, var(--gold), var(--clay));
+  }
+  ul.clean li b{font-weight:600;color:var(--bark);}
+
+  /* flow diagram */
+  .flow{display:flex;align-items:stretch;gap:0;margin-top:1.5rem;flex-wrap:wrap;}
+  .flow .node{
+    flex:1;min-width:150px;
+    background:var(--cream);border:1px solid rgba(71,49,34,.2);
+    border-radius:16px;padding:1.3rem 1.2rem;text-align:center;
+    box-shadow:0 14px 30px rgba(43,29,18,.07);
+  }
+  .flow .node .ic{font-size:2rem;display:block;margin-bottom:.5rem;}
+  .flow .node h4{font-family:'Fraunces',serif;font-size:1.1rem;color:var(--soil);margin-bottom:.35rem;font-weight:600;}
+  .flow .node p{font-size:.85rem;line-height:1.45;color:#5a4632;max-width:none;}
+  .flow .arrow{
+    display:flex;align-items:center;justify-content:center;
+    color:var(--clay);font-size:1.6rem;padding:0 .6rem;min-width:34px;
+  }
+  @media(max-width:820px){
+    .flow{flex-direction:column;}
+    .flow .arrow{transform:rotate(90deg);padding:.4rem 0;}
+  }
+
+  .pill{
+    display:inline-block;font-family:'Spline Sans Mono',monospace;
+    font-size:.72rem;letter-spacing:.12em;text-transform:uppercase;
+    background:var(--moss);color:var(--cream);
+    padding:.35rem .8rem;border-radius:40px;margin:.2rem .3rem .2rem 0;
+  }
+  .pill.alt{background:var(--clay);}
+  .pill.gold{background:var(--gold);color:var(--soil);}
+
+  .callout{
+    margin-top:1.8rem;border-left:4px solid var(--clay);
+    padding:.4rem 0 .4rem 1.4rem;
+    font-family:'Fraunces',serif;font-style:italic;font-weight:500;
+    font-size:clamp(1.1rem,2vw,1.6rem);color:var(--bark);max-width:48ch;line-height:1.35;
+  }
+
+  .formula{
+    font-family:'Spline Sans Mono',monospace;
+    background:var(--soil);color:var(--wheat);
+    padding:1.4rem 1.6rem;border-radius:14px;margin-top:1.4rem;
+    font-size:clamp(.85rem,1.4vw,1.15rem);line-height:1.7;letter-spacing:.02em;
+    box-shadow:0 20px 50px rgba(0,0,0,.3);overflow-x:auto;
+  }
+  .formula b{color:var(--gold);}
+  .formula .c{color:var(--sage);}
+
+  .disclaimer{
+    background:#3a2a1c;color:var(--wheat);
+  }
+  .disclaimer .kicker{color:var(--terracotta);}
+  .disclaimer .kicker::before{background:var(--terracotta);}
+  .disclaimer h2{color:var(--cream);}
+  .disclaimer p, .disclaimer ul.clean li{color:var(--wheat);}
+  .disclaimer ul.clean li{border-color:rgba(233,217,184,.18);}
+
+  /* nav */
+  .nav{
+    position:fixed;bottom:26px;left:50%;transform:translateX(-50%);
+    display:flex;align-items:center;gap:18px;z-index:50;
+    background:rgba(43,29,18,.82);backdrop-filter:blur(8px);
+    padding:10px 18px;border-radius:50px;box-shadow:0 12px 30px rgba(0,0,0,.35);
+  }
+  .nav button{
+    background:none;border:none;color:var(--cream);cursor:pointer;
+    font-size:1.3rem;line-height:1;padding:4px 8px;border-radius:8px;transition:.2s;
+  }
+  .nav button:hover{background:rgba(255,255,255,.12);}
+  .nav .count{font-family:'Spline Sans Mono',monospace;color:var(--wheat);font-size:.82rem;letter-spacing:.1em;min-width:54px;text-align:center;}
+  .dots{position:fixed;top:0;left:0;height:4px;background:linear-gradient(90deg,var(--clay),var(--gold));z-index:60;transition:width .4s ease;}
+
+  /* plain analogy (slide 5) */
+  .analogy{display:grid;grid-template-columns:1fr 1fr;gap:1.4rem;margin-top:.4rem;}
+  @media(max-width:820px){.analogy{grid-template-columns:1fr;}}
+  .acard{
+    background:var(--cream);border:1px solid rgba(71,49,34,.18);border-radius:18px;
+    padding:1.5rem 1.5rem;box-shadow:0 16px 38px rgba(43,29,18,.09);
+  }
+  .acard .top{display:flex;align-items:center;gap:.7rem;margin-bottom:.7rem;}
+  .acard .top .e{font-size:1.9rem;}
+  .acard .top h3{font-family:'Fraunces',serif;font-weight:600;font-size:1.3rem;color:var(--soil);}
+  .acard p{font-size:1rem;line-height:1.5;color:#43301f;}
+  .acard p + p{margin-top:.6rem;}
+  .acard.lit{background:var(--soil);border-color:var(--soil);}
+  .acard.lit h3{color:var(--wheat);}
+  .acard.lit p{color:var(--wheat);}
+  .acard.lit .small{color:var(--sage);}
+  .small{font-family:'Spline Sans Mono',monospace;font-size:.72rem;letter-spacing:.06em;text-transform:uppercase;color:var(--clay);display:block;margin-bottom:.3rem;}
+  /* hierarchy / power structure (slide 3) */
+  .hierarchy{display:grid;grid-template-columns:1fr;gap:0;margin-top:.4rem;max-width:760px;}
+  .tier{
+    position:relative;display:flex;align-items:center;gap:1.2rem;
+    border-radius:16px;padding:1.05rem 1.4rem;color:var(--cream);
+    box-shadow:0 14px 34px rgba(43,29,18,.16);
+  }
+  .tier .badge{
+    font-family:'Spline Sans Mono',monospace;font-size:.62rem;letter-spacing:.14em;
+    text-transform:uppercase;opacity:.85;
+  }
+  .tier .tic{font-size:2rem;line-height:1;flex-shrink:0;}
+  .tier h4{font-family:'Fraunces',serif;font-weight:600;font-size:1.35rem;line-height:1.05;margin:.1rem 0 .25rem;}
+  .tier p{font-size:.95rem;line-height:1.4;color:rgba(255,255,255,.9);max-width:none;}
+  .tier .crown{
+    position:absolute;top:-12px;right:18px;font-family:'Spline Sans Mono',monospace;
+    font-size:.6rem;letter-spacing:.12em;text-transform:uppercase;
+    background:var(--gold);color:var(--soil);padding:.28rem .7rem;border-radius:30px;font-weight:500;
+  }
+  .t1{background:linear-gradient(110deg,var(--soil),var(--bark));margin:0 12% 0 0;}
+  .t2{background:linear-gradient(110deg,var(--bark),#6a4a30);margin:0 6% 0 6%;}
+  .t3{background:linear-gradient(110deg,var(--moss),#3f5630);margin:0 0 0 12%;}
+  .connector{
+    display:flex;flex-direction:column;align-items:center;justify-content:center;
+    padding:.35rem 0;color:var(--clay);
+  }
+  .connector .lbl{
+    font-family:'Spline Sans Mono',monospace;font-size:.62rem;letter-spacing:.1em;
+    text-transform:uppercase;color:var(--bark);background:var(--wheat);
+    padding:.25rem .7rem;border-radius:30px;margin:.15rem 0;
+  }
+  .connector .ar{font-size:1.3rem;line-height:.8;}
+  .powernote{
+    display:flex;align-items:flex-start;gap:.6rem;margin-top:1.4rem;
+    font-family:'Fraunces',serif;font-style:italic;font-weight:500;
+    font-size:clamp(1rem,1.7vw,1.35rem);color:var(--bark);max-width:54ch;line-height:1.35;
+  }
+  .powernote .up{color:var(--clay);font-size:1.4rem;line-height:1;}
+  @media(max-width:820px){
+    .t1,.t2,.t3{margin-left:0;margin-right:0;}
+    .tier{gap:.9rem;padding:.9rem 1.1rem;}
+    .tier h4{font-size:1.15rem;}
+  }
+  /* curve slide */
+  .curvewrap{display:grid;grid-template-columns:1.15fr .85fr;gap:3vw;align-items:center;margin-top:.5rem;}
+  @media(max-width:900px){.curvewrap{grid-template-columns:1fr;gap:1.4rem;}}
+  .chartcard{
+    background:var(--cream);border:1px solid rgba(71,49,34,.18);border-radius:18px;
+    padding:1.3rem 1.4rem 1rem;box-shadow:0 18px 40px rgba(43,29,18,.1);
+  }
+  .chartcard .canvasbox{position:relative;width:100%;height:min(46vh,330px);}
+  .ctrlrow{display:flex;align-items:center;gap:.9rem;margin:1rem 0 .3rem;}
+  .ctrlrow label{font-family:'Spline Sans Mono',monospace;font-size:.72rem;letter-spacing:.12em;text-transform:uppercase;color:var(--clay);white-space:nowrap;}
+  .ctrlrow input[type=range]{flex:1;accent-color:var(--clay);height:4px;}
+  .ctrlrow .tick{font-family:'Spline Sans Mono',monospace;font-size:.85rem;font-weight:500;color:var(--bark);min-width:62px;text-align:right;}
+  .legendrow{display:flex;flex-wrap:wrap;gap:1.1rem;margin-top:.5rem;font-family:'Spline Sans Mono',monospace;font-size:.68rem;letter-spacing:.08em;color:#5a4632;text-transform:uppercase;}
+  .legendrow span{display:flex;align-items:center;gap:.4rem;}
+  .swatch{width:14px;height:3px;border-radius:2px;display:inline-block;}
+  .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:.8rem;margin-bottom:1rem;}
+  .stat{background:var(--wheat);border-radius:12px;padding:.7rem .8rem;}
+  .stat .lbl{font-family:'Spline Sans Mono',monospace;font-size:.6rem;letter-spacing:.1em;text-transform:uppercase;color:var(--bark);opacity:.8;}
+  .stat .val{font-family:'Fraunces',serif;font-weight:900;font-size:clamp(1.1rem,2vw,1.5rem);color:var(--soil);line-height:1.1;margin-top:.15rem;}
+  .stat.hl .val{color:var(--clay);}
+  .why h3{font-family:'Fraunces',serif;font-weight:600;font-size:1.15rem;color:var(--soil);margin:.1rem 0 .3rem;display:flex;align-items:center;gap:.5rem;}
+  .why .b{margin-bottom:1.1rem;}
+  .why p{font-size:.98rem;line-height:1.5;color:#4a3625;}
+  .stepnum{
+    font-family:'Fraunces',serif;font-weight:900;font-size:clamp(3rem,8vw,7rem);
+    color:rgba(181,86,45,.18);line-height:.8;position:absolute;top:5vh;right:7vw;z-index:1;
+  }
+  .footnote{position:absolute;bottom:3.5vh;left:8vw;font-family:'Spline Sans Mono',monospace;font-size:.7rem;letter-spacing:.1em;color:rgba(71,49,34,.55);text-transform:uppercase;}
+  .disclaimer .footnote{color:rgba(233,217,184,.5);}
+</style>
+</head>
+<body>
+<div class="dots" id="dots"></div>
+<div class="deck" id="deck">
+
+  <!-- 1 -->
+  <section class="slide lead active">
+    <div class="kicker">Traditional Dream Factory · Alentejo, Portugal</div>
+    <h1>What does it<br>mean to "own"<br>a <span style="color:var(--terracotta)">$TDF</span> token?</h1>
+    <p>A plain-language guide to how a regenerative village in Portugal turned access, belonging, and a say in the future into a single digital token — no law degree required.</p>
+    <div class="tag">Swipe / arrow keys to begin →</div>
+    <div class="big-token"><span>$TDF</span></div>
+  </section>
+
+  <!-- 2 -->
+  <section class="slide">
+    <div class="stepnum">01</div>
+    <div class="kicker">The big surprise</div>
+    <h2>You're not buying land. You're buying a key.</h2>
+    <p>Here's the part that trips most people up: holding $TDF gives you <strong>no ownership of the land or buildings</strong> at all. Nobody owns it personally — not the founders, not the token holders.</p>
+    <div class="callout">The land is locked into a "commons" held by a Swiss non-profit. Your token is a permanent <span class="em">access pass and voting card</span> — not a deed.</div>
+    <p style="margin-top:1.6rem;">The project calls this shift <strong>"from ownership to stewardship."</strong> Think of a national park you can help run, rather than a holiday home you can flip for profit.</p>
+    <div class="footnote">Source · OASA Whitepaper v1.2 — "Physical Assets" & "From Ownership to Stewardship"</div>
+  </section>
+
+  <!-- 3 -->
+  <section class="slide">
+    <div class="stepnum">02</div>
+    <div class="kicker">Who holds what · who answers to whom</div>
+    <h2 style="margin-bottom:1.1rem;">The pyramid of power</h2>
+    <div class="hierarchy">
+      <div class="tier t1">
+        <span class="crown">Legal top · holds the land</span>
+        <span class="tic">🏔️</span>
+        <div>
+          <div class="badge">Layer 1 — guardian</div>
+          <h4>OASA Association</h4>
+          <p>Swiss non-profit. Owns the land titles so no single person ever can. Can step in only to protect the mission.</p>
+        </div>
+      </div>
+      <div class="connector">
+        <span class="lbl">owns &amp; oversees ↓</span>
+        <span class="ar">▼</span>
+      </div>
+      <div class="tier t2">
+        <span class="tic">🏢</span>
+        <div>
+          <div class="badge">Layer 2 — the hands</div>
+          <h4>The SPV company</h4>
+          <p>Builds and runs the village. Does the work — but takes its orders from the community below. It cannot overrule them.</p>
+        </div>
+      </div>
+      <div class="connector">
+        <span class="lbl">must obey ↑ · directs ↓</span>
+        <span class="ar">▲</span>
+      </div>
+      <div class="tier t3">
+        <span class="crown" style="background:var(--cream);color:var(--moss);">Real power · the voters</span>
+        <span class="tic">🗳️</span>
+        <div>
+          <div class="badge">Layer 3 — the people</div>
+          <h4>The TDF DAO (token holders)</h4>
+          <p>You and every other holder. You vote the plans and budgets that the company above must carry out.</p>
+        </div>
+      </div>
+    </div>
+    <div class="powernote"><span class="up">↑</span><span>Legally, ownership flows <strong>down</strong> from the Swiss non-profit — but day-to-day <em>power flows up</em> from the community. The people decide; the company executes; the non-profit guards the land.</span></div>
+    <div class="footnote">Source · "The Legal Framework", "Physical Assets", "DAO, Members &amp; Governance"</div>
+  </section>
+
+  <!-- 4 -->
+  <section class="slide">
+    <div class="stepnum">03</div>
+    <div class="kicker">What the token actually does</div>
+    <h2>One token, three jobs</h2>
+    <div class="cardgrid">
+      <div class="card"><span class="ic">🛏️</span><div class="num">UTILITY 01</div><h3>A night, every year</h3><p>1 token = 1 night of stay per year, <b>forever</b>. A studio costs more nights, camping costs less. The same tokens recharge each year — you never burn them by visiting.</p></div>
+      <div class="card"><span class="ic">🗳️</span><div class="num">UTILITY 02</div><h3>A real vote</h3><p>Each token is a vote in the DAO on budgets, rules, and who runs things. Hold <b>30+</b> tokens and you can become a "Citizen" with deeper governance rights.</p></div>
+      <div class="card"><span class="ic">🌱</span><div class="num">UTILITY 03</div><h3>A stake in the mission</h3><p>Your purchase funds land regeneration and construction. You're financing forests, water systems and buildings — not buying a financial security.</p></div>
+    </div>
+    <div class="callout">Crucially: a token only unlocks stays & votes once you're accepted as a <span class="em">Member</span> of the community. The token is the ticket; membership is the welcome.</div>
+    <div class="footnote">Source · TDF Token page & "$TDF Token Utility"</div>
+  </section>
+
+  <!-- 5 -->
+  <section class="slide">
+    <div class="stepnum">04</div>
+    <div class="kicker">Never touched crypto? Start here</div>
+    <h2 style="margin-bottom:.5rem;">What even <em>is</em> a token?</h2>
+    <p style="margin-bottom:1.2rem;">Forget the tech words. A $TDF token is just a <strong>special membership pass</strong> for the village — recorded in a shared digital logbook instead of on a plastic card. Here's the whole idea in everyday terms.</p>
+    <div class="analogy">
+      <div class="acard">
+        <div class="top"><span class="e">🎟️</span><h3>It's like a gym membership</h3></div>
+        <span class="small">What you hold</span>
+        <p>A gym pass lets you use the facilities. A $TDF token lets you stay at the village — and unlike a gym, your pass also gives you a <strong>vote</strong> in how the place is run.</p>
+      </div>
+      <div class="acard">
+        <div class="top"><span class="e">📒</span><h3>The logbook is public</h3></div>
+        <span class="small">Where it lives</span>
+        <p>Instead of one company keeping the records, the list of who owns what is stored on a <strong>blockchain</strong> — a shared notebook copied across thousands of computers, so no one can secretly edit it.</p>
+      </div>
+      <div class="acard">
+        <div class="top"><span class="e">🥖</span><h3>Price works like a bakery</h3></div>
+        <span class="small">How you buy</span>
+        <p>There's no salesperson haggling. A small program sells passes automatically. Like fresh bread, <strong>the earlier you buy, the cheaper it is</strong> — prices rise as more passes are sold.</p>
+      </div>
+      <div class="acard lit">
+        <div class="top"><span class="e">♻️</span><h3>Your pass refills itself</h3></div>
+        <span class="small">Why it's different</span>
+        <p>You don't spend the token and lose it. Each year it <strong>resets</strong>, giving you your nights again — hold it once, use it for life. It's access, not a coin you burn.</p>
+      </div>
+    </div>
+    <div class="footnote">Plain-language version of "$TDF Deployment – Celo" &amp; "Buying $TDF". Next slide: see the bakery-style pricing in action.</div>
+  </section>
+
+  <!-- 6 — interactive bonding curve -->
+  <section class="slide">
+    <div class="stepnum">05</div>
+    <div class="kicker">See it move · drag the slider</div>
+    <h2 style="margin-bottom:.6rem;">The bonding curve, in your hands</h2>
+    <p style="margin-bottom:1rem;">No trader sets the price — this formula does. As more tokens are minted (supply grows), the price climbs and gently bends toward a <strong>€420 ceiling</strong>. Drag to mint more and watch.</p>
+    <div class="curvewrap">
+      <div class="chartcard">
+        <div class="stats">
+          <div class="stat"><div class="lbl">Tokens minted</div><div class="val" id="cv-supply">6,000</div></div>
+          <div class="stat hl"><div class="lbl">Next token price</div><div class="val" id="cv-price">€0</div></div>
+          <div class="stat"><div class="lbl">Cost of 100 more</div><div class="val" id="cv-batch">€0</div></div>
+        </div>
+        <div class="canvasbox">
+          <canvas id="cv-chart" role="img" aria-label="Line chart of TDF token price versus supply, rising from about 222 euros toward a 420 euro ceiling, with a dot marking the selected supply.">Price rises from ~€222 toward a €420 ceiling as supply grows.</canvas>
+        </div>
+        <div class="ctrlrow">
+          <label for="cv-slider">Supply</label>
+          <input type="range" id="cv-slider" min="5381" max="18600" value="6000" step="1">
+          <span class="tick" id="cv-tick">6,000</span>
+        </div>
+        <div class="legendrow">
+          <span><span class="swatch" style="background:#378ADD;"></span>Price P(S)</span>
+          <span><span class="swatch" style="background:#BA7517;height:0;border-top:2px dashed #BA7517;"></span>€420 ceiling</span>
+          <span><span class="swatch" style="width:10px;height:10px;border-radius:50%;background:#d9794a;"></span>You are here</span>
+        </div>
+      </div>
+      <div class="why">
+        <div class="b">
+          <h3>🌱 Why it exists</h3>
+          <p>It lets the village raise money <strong>continuously</strong> — one buyer at a time, no investment bank, no fixed funding round. The contract is the cashier.</p>
+        </div>
+        <div class="b">
+          <h3>⏳ Why early is cheaper</h3>
+          <p>The steep first stretch rewards people who back the project before it's proven. Believe early, pay less — that's the incentive, baked into maths instead of promises.</p>
+        </div>
+        <div class="b">
+          <h3>🛡️ Why the €420 ceiling</h3>
+          <p>The curve flattens so latecomers are never priced out forever, and the token stays tied to its <em>real</em> utility — nights of stay — not runaway speculation.</p>
+        </div>
+      </div>
+    </div>
+    <div class="footnote">Model built from OASA Whitepaper Appendix A · S₀=5,381, a, b, c=420 · illustrative, not a live quote</div>
+  </section>
+
+  <!-- 7 -->
+  <section class="slide">
+    <div class="stepnum">06</div>
+    <div class="kicker">Counting the votes</div>
+    <h2>Your voice isn't just your wallet</h2>
+    <p>A pure "richest person wins" vote would betray the whole point. So voting weight blends <strong>three ingredients</strong>, rewarding people who actually show up and do the work:</p>
+    <div class="cardgrid">
+      <div class="card"><span class="ic">🪙</span><h3>Tokens</h3><p>What you hold. Counts for a baseline <b>×1</b>.</p></div>
+      <div class="card"><span class="ic">🏕️</span><h3>Proof of Presence</h3><p>Nights you've physically stayed, tracked on-chain. Recent stays count more; old ones fade. Weighted <b>×5</b>.</p></div>
+      <div class="card"><span class="ic">💪</span><h3>Proof of Sweat</h3><p>Tokens earned for real work done for the village. Weighted <b>×5</b>.</p></div>
+    </div>
+    <div class="formula" style="margin-top:1.4rem;">
+Voting Weight = <b>Tokens</b>×1 + <b>Presence</b>×5 + <b>Sweat</b>×5<br>
+<span class="c">// Example — Julie: 30 tokens, 70 presence, 15 sweat → 30 + 350 + 75 = </span><b>455</b>
+    </div>
+    <div class="footnote">Source · "Governance" — Proof of Presence, Proof of Sweat & Voting Weight Formula</div>
+  </section>
+
+  <!-- 8 -->
+  <section class="slide">
+    <div class="stepnum">07</div>
+    <div class="kicker">The catch worth knowing</div>
+    <h2>Locked until the village is real</h2>
+    <div class="cols">
+      <div>
+        <p>Tokens you buy during construction are <strong>frozen in your wallet</strong> — you can't sell or transfer them yet.</p>
+        <p style="margin-top:1rem;">They unlock at the <strong>"Go-Live" event</strong>: the moment the DAO votes that the village is built to plan and fully funded. A single setting in the smart contract flips, and tokens become transferable on open markets.</p>
+        <div class="callout" style="margin-top:1.4rem;">It's a commitment device. Everyone's locked in together until the dream is actually standing.</div>
+      </div>
+      <div>
+        <div class="flow" style="flex-direction:column;">
+          <div class="node"><span class="ic">🔨</span><h4>Build phase</h4><p>Tokens locked. Funds construction. You can stay & vote, but not sell.</p></div>
+          <div class="arrow" style="transform:rotate(90deg);">→</div>
+          <div class="node" style="border-color:var(--gold);"><span class="ic">🔑</span><h4>Go-Live (DAO vote)</h4><p>Contract flag flips → tokens transferable.</p></div>
+          <div class="arrow" style="transform:rotate(90deg);">→</div>
+          <div class="node"><span class="ic">🔄</span><h4>Secondary market</h4><p>Resell to others who want in. Liquidity arrives.</p></div>
+        </div>
+      </div>
+    </div>
+    <div class="footnote">Source · "$TDF Token Vesting" & Token page "Secondary Market Information"</div>
+  </section>
+
+  <!-- 9 -->
+  <section class="slide disclaimer">
+    <div class="stepnum" style="color:rgba(217,121,74,.6)">08</div>
+    <div class="kicker">The honest fine print</div>
+    <h2>What this is — and what it isn't</h2>
+    <p>The project is unusually blunt about this, so you should be too. By design, $TDF is legally a <strong>utility token</strong>, not an investment.</p>
+    <ul class="clean">
+      <li><b>No equity, no dividends, no rent.</b> The DAO is literally forbidden from paying token holders a financial return.</li>
+      <li><b>No refunds.</b> Sales are final; you can't redeem a token back to the non-profit for cash.</li>
+      <li><b>No land claim.</b> Owning tokens never makes you a part-owner of the property.</li>
+      <li><b>Real risks.</b> Construction overruns, crypto volatility, smart-contract bugs, and legal shifts are all openly listed as ways it could fail.</li>
+    </ul>
+    <p style="margin-top:1.4rem;">You're buying <strong>belonging and access to a regenerative village</strong> — and helping pay for forests and buildings — not a ticket to flip for profit.</p>
+    <div class="footnote">Source · OASA Whitepaper "Disclaimers" — No Security / Risks. This summary is informational, not financial or legal advice.</div>
+  </section>
+
+  <!-- 9 -->
+  <section class="slide lead">
+    <div class="kicker">In one breath</div>
+    <h1 style="font-size:clamp(2.2rem,5vw,4.6rem);">Buy a token →<br>fund a forest →<br>earn a bed &amp;<br>a vote → <span style="color:var(--terracotta)">belong.</span></h1>
+    <p>$TDF turns a guest into a co-steward of land that no one can privately own. The blockchain just keeps everyone honest about who showed up, who built, and who gets a say.</p>
+    <div class="tag">Traditional Dream Factory · the first OASA village</div>
+  </section>
+
+</div>
+
+<div class="nav">
+  <button id="prev" aria-label="Previous">‹</button>
+  <span class="count" id="count">1 / 9</span>
+  <button id="next" aria-label="Next">›</button>
+</div>
+
+<script>
+  const slides=[...document.querySelectorAll('.slide')];
+  let i=0;
+  const count=document.getElementById('count');
+  const dots=document.getElementById('dots');
+  function show(n){
+    i=Math.max(0,Math.min(slides.length-1,n));
+    slides.forEach((s,k)=>s.classList.toggle('active',k===i));
+    count.textContent=(i+1)+' / '+slides.length;
+    dots.style.width=((i+1)/slides.length*100)+'%';
+    if(window.__cvResize) window.__cvResize();
+  }
+  document.getElementById('next').onclick=()=>show(i+1);
+  document.getElementById('prev').onclick=()=>show(i-1);
+  document.addEventListener('keydown',e=>{
+    if(e.key==='ArrowRight'||e.key===' ')show(i+1);
+    if(e.key==='ArrowLeft')show(i-1);
+  });
+  // touch
+  let x0=null;
+  document.addEventListener('touchstart',e=>x0=e.touches[0].clientX);
+  document.addEventListener('touchend',e=>{
+    if(x0===null)return;
+    const dx=e.changedTouches[0].clientX-x0;
+    if(Math.abs(dx)>50)show(i+(dx<0?1:-1));
+    x0=null;
+  });
+  show(0);
+</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<script>
+(function(){
+  function start(){
+    if(typeof Chart==='undefined'){return setTimeout(start,120);}
+    var S0=5381,C=420,a=-11680057722,b=32000461777723;
+    function price(S){return C+a/(S*S)+b/(S*S*S);}
+    function antideriv(S){return C*S-(b+2*a*S)/(2*S*S);}
+    function cost(from,to){return antideriv(to)-antideriv(from);}
+    var euro=function(n){return '€'+Math.round(n).toLocaleString('en-US');};
+    var curve=[];for(var S=S0;S<=18600;S+=200){curve.push({x:S,y:price(S)});}
+    var ceiling=[{x:S0,y:C},{x:18600,y:C}];
+    var chart=new Chart(document.getElementById('cv-chart'),{
+      type:'line',
+      data:{datasets:[
+        {data:curve,borderColor:'#378ADD',borderWidth:2.5,pointRadius:0,tension:.25},
+        {data:ceiling,borderColor:'#BA7517',borderWidth:1.5,borderDash:[6,5],pointRadius:0},
+        {data:[{x:6000,y:price(6000)}],borderColor:'#d9794a',backgroundColor:'#d9794a',pointRadius:7,pointHoverRadius:7,showLine:false}
+      ]},
+      options:{responsive:true,maintainAspectRatio:false,animation:false,
+        scales:{
+          x:{type:'linear',min:S0,max:18600,title:{display:true,text:'tokens in existence (supply)',color:'#7a6650',font:{size:12}},ticks:{color:'#7a6650',font:{size:11},callback:function(v){return (v/1000)+'k';}},grid:{color:'rgba(122,102,80,.14)'}},
+          y:{min:200,max:440,title:{display:true,text:'price per token (€)',color:'#7a6650',font:{size:12}},ticks:{color:'#7a6650',font:{size:11},callback:function(v){return '€'+v;}},grid:{color:'rgba(122,102,80,.14)'}}
+        },
+        plugins:{legend:{display:false},tooltip:{enabled:false}}
+      }
+    });
+    window.__cvResize=function(){setTimeout(function(){chart.resize();chart.update();},60);};
+    var sl=document.getElementById('cv-slider');
+    function upd(){
+      var S=+sl.value;
+      document.getElementById('cv-tick').textContent=S.toLocaleString('en-US');
+      document.getElementById('cv-supply').textContent=S.toLocaleString('en-US');
+      document.getElementById('cv-price').textContent=euro(price(S));
+      var to=Math.min(S+100,18600);
+      document.getElementById('cv-batch').textContent=euro(cost(S,to));
+      chart.data.datasets[2].data=[{x:S,y:price(S)}];
+      chart.update();
+    }
+    sl.addEventListener('input',upd);
+    upd();
+  }
+  start();
+})();
+</script>
+</body>
+</html>
